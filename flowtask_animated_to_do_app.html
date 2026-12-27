@@ -1,0 +1,1311 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FlowTask — Visually Animated To-Do</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Tailwind Configuration for Dark Mode -->
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          animation: {
+            'pulse-slow': 'pulse 6s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* ==========================================================================
+       1. BASE & THEME VARIABLES
+       ========================================================================== */
+    :root {
+      --bg-base: #f0f4ff;
+      --glass-bg: rgba(255, 255, 255, 0.62);
+      --glass-bg-hover: rgba(255, 255, 255, 0.82);
+      --glass-border: rgba(255, 255, 255, 0.75);
+      --glass-shadow: 0 8px 32px 0 rgba(79, 70, 229, 0.12);
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --ring-track: rgba(99, 102, 241, 0.18);
+      --pill-bg: rgba(99, 102, 241, 0.12);
+      --pill-active: #ffffff;
+      --input-bg: rgba(255, 255, 255, 0.7);
+      --aurora-opacity: 0.55;
+    }
+
+    html.dark {
+      --bg-base: #070514;
+      --glass-bg: rgba(18, 16, 40, 0.55);
+      --glass-bg-hover: rgba(28, 25, 60, 0.72);
+      --glass-border: rgba(255, 255, 255, 0.12);
+      --glass-shadow: 0 12px 40px 0 rgba(0, 0, 0, 0.45);
+      --text-primary: #f8fafc;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+      --ring-track: rgba(255, 255, 255, 0.1);
+      --pill-bg: rgba(255, 255, 255, 0.06);
+      --pill-active: rgba(139, 92, 246, 0.35);
+      --input-bg: rgba(15, 13, 35, 0.65);
+      --aurora-opacity: 0.85;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+      transition: background-color 0.5s ease, color 0.4s ease;
+    }
+
+    /* ==========================================================================
+       2. ANIMATED AURORA / GRADIENT MESH BACKGROUND
+       ========================================================================== */
+    .aurora-bg {
+      position: fixed;
+      inset: 0;
+      z-index: -2;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .aurora-orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(85px);
+      opacity: var(--aurora-opacity);
+      will-change: transform;
+      transition: opacity 0.6s ease;
+    }
+
+    .orb-1 {
+      width: 55vw;
+      height: 55vw;
+      max-width: 720px;
+      max-height: 720px;
+      top: -15%;
+      left: -10%;
+      background: radial-gradient(circle, #4f46e5 0%, rgba(79, 70, 229, 0) 70%);
+      animation: driftOne 18s ease-in-out infinite alternate;
+    }
+
+    .orb-2 {
+      width: 50vw;
+      height: 50vw;
+      max-width: 650px;
+      max-height: 650px;
+      top: 10%;
+      right: -12%;
+      background: radial-gradient(circle, #7c3aed 0%, rgba(124, 58, 237, 0) 70%);
+      animation: driftTwo 22s ease-in-out infinite alternate;
+    }
+
+    .orb-3 {
+      width: 48vw;
+      height: 48vw;
+      max-width: 620px;
+      max-height: 620px;
+      bottom: -15%;
+      left: 15%;
+      background: radial-gradient(circle, #06b6d4 0%, rgba(6, 182, 212, 0) 70%);
+      animation: driftThree 20s ease-in-out infinite alternate;
+    }
+
+    .orb-4 {
+      width: 40vw;
+      height: 40vw;
+      max-width: 520px;
+      max-height: 520px;
+      bottom: 5%;
+      right: 10%;
+      background: radial-gradient(circle, #e879f9 0%, rgba(232, 121, 249, 0) 70%);
+      animation: driftFour 24s ease-in-out infinite alternate;
+    }
+
+    @keyframes driftOne {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(12%, 14%) scale(1.15); }
+    }
+    @keyframes driftTwo {
+      0% { transform: translate(0, 0) scale(1.05); }
+      100% { transform: translate(-15%, 18%) scale(0.95); }
+    }
+    @keyframes driftThree {
+      0% { transform: translate(0, 0) scale(0.95); }
+      100% { transform: translate(18%, -14%) scale(1.12); }
+    }
+    @keyframes driftFour {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(-14%, -16%) scale(1.18); }
+    }
+
+    /* Subtle noise overlay for tactile glass texture */
+    .noise-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      opacity: 0.035;
+      pointer-events: none;
+      background-image: radial-gradient(rgba(255,255,255,0.8) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+
+    /* ==========================================================================
+       3. GLASSMORPHISM SURFACES
+       ========================================================================== */
+    .glass-panel {
+      background: var(--glass-bg);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--glass-shadow);
+      transition: background 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    .glass-input {
+      background: var(--input-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--glass-border);
+      color: var(--text-primary);
+      transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .glass-input:focus {
+      outline: none;
+      border-color: rgba(139, 92, 246, 0.7);
+      box-shadow: 0 0 0 4px rgba(139, 92, 246, 0.18), 0 0 20px rgba(6, 182, 212, 0.18);
+    }
+
+    .glass-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    /* Celebratory 100% glow pulse */
+    @keyframes celebratePulse {
+      0%, 100% {
+        box-shadow: var(--glass-shadow), 0 0 0 0 rgba(16, 185, 129, 0);
+      }
+      50% {
+        box-shadow: var(--glass-shadow), 0 0 42px 6px rgba(52, 211, 153, 0.45), 0 0 80px 10px rgba(139, 92, 246, 0.35);
+      }
+    }
+
+    .celebrate-glow {
+      animation: celebratePulse 2.4s ease-in-out infinite;
+      border-color: rgba(52, 211, 153, 0.65) !important;
+    }
+
+    /* ==========================================================================
+       4. TASK CARD ANIMATIONS (Entrance, Exit, Hover Lift, Dragging)
+       ========================================================================== */
+    .task-card {
+      background: var(--glass-bg);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.1);
+      transform-origin: center top;
+      transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1),
+                  box-shadow 0.28s ease,
+                  border-color 0.28s ease,
+                  background 0.28s ease,
+                  opacity 0.28s ease;
+    }
+
+    .task-card:hover {
+      transform: translateY(-3px) scale(1.008);
+      background: var(--glass-bg-hover);
+      border-color: rgba(167, 139, 250, 0.55);
+      box-shadow: 0 14px 36px rgba(79, 70, 229, 0.22), 0 0 18px rgba(6, 182, 212, 0.12);
+    }
+
+    /* Bounce-slide entrance */
+    @keyframes taskEnter {
+      0% {
+        opacity: 0;
+        transform: translateY(22px) scale(0.94);
+      }
+      60% {
+        opacity: 1;
+        transform: translateY(-4px) scale(1.015);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .task-entering {
+      animation: taskEnter 0.48s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    /* Smooth collapse & fade exit */
+    .task-exiting {
+      pointer-events: none;
+      overflow: hidden;
+      transition: all 0.36s cubic-bezier(0.4, 0, 0.2, 1) !important;
+      opacity: 0 !important;
+      transform: translateX(30px) scale(0.92) !important;
+      max-height: 0 !important;
+      margin-top: 0 !important;
+      margin-bottom: 0 !important;
+      padding-top: 0 !important;
+      padding-bottom: 0 !important;
+      border-width: 0 !important;
+    }
+
+    /* Drag & Drop Feedback */
+    .task-card.dragging {
+      opacity: 0.45;
+      transform: scale(0.97);
+      border: 1px dashed rgba(139, 92, 246, 0.8);
+    }
+
+    .task-card.drag-over {
+      border-top: 3px solid #22d3ee;
+      transform: translateY(4px);
+    }
+
+    /* ==========================================================================
+       5. CUSTOM ANIMATED SVG CHECKMARK & STRIKETHROUGH SWEEP
+       ========================================================================== */
+    .check-btn {
+      position: relative;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 2px solid rgba(148, 163, 184, 0.55);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+      cursor: pointer;
+    }
+
+    .check-btn:hover {
+      border-color: #8b5cf6;
+      transform: scale(1.1);
+      box-shadow: 0 0 12px rgba(139, 92, 246, 0.45);
+    }
+
+    .check-btn.completed {
+      border-color: transparent;
+      background: linear-gradient(135deg, #10b981, #06b6d4);
+      box-shadow: 0 0 16px rgba(16, 185, 129, 0.55);
+      transform: scale(1.05);
+    }
+
+    .check-svg path {
+      stroke-dasharray: 24;
+      stroke-dashoffset: 24;
+      transition: stroke-dashoffset 0.38s cubic-bezier(0.65, 0, 0.35, 1) 0.06s;
+    }
+
+    .check-btn.completed .check-svg path {
+      stroke-dashoffset: 0;
+    }
+
+    /* Strikethrough sweep animation across text */
+    .task-title-text {
+      position: relative;
+      display: inline;
+      background-image: linear-gradient(currentColor, currentColor);
+      background-position: 0% 54%;
+      background-repeat: no-repeat;
+      background-size: 0% 2px;
+      transition: background-size 0.42s cubic-bezier(0.65, 0, 0.35, 1), color 0.35s ease, opacity 0.35s ease;
+    }
+
+    .task-completed .task-title-text {
+      background-size: 100% 2px;
+      opacity: 0.55;
+      color: var(--text-muted);
+    }
+
+    /* ==========================================================================
+       6. PROGRESS RING & FILTER PILL
+       ========================================================================== */
+    .progress-ring-circle {
+      transition: stroke-dashoffset 0.65s cubic-bezier(0.34, 1.56, 0.64, 1);
+      transform: rotate(-90deg);
+      transform-origin: 50% 50%;
+    }
+
+    .filter-pill-container {
+      background: var(--pill-bg);
+      position: relative;
+    }
+
+    .filter-pill-indicator {
+      position: absolute;
+      top: 4px;
+      bottom: 4px;
+      left: 4px;
+      border-radius: 9999px;
+      background: var(--pill-active);
+      box-shadow: 0 2px 12px rgba(139, 92, 246, 0.25);
+      transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), width 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+      z-index: 0;
+    }
+
+    /* Glowing priority badges */
+    .badge-high {
+      background: rgba(244, 63, 94, 0.16);
+      color: #fb7185;
+      border: 1px solid rgba(244, 63, 94, 0.35);
+      box-shadow: 0 0 12px rgba(244, 63, 94, 0.2);
+    }
+    html:not(.dark) .badge-high {
+      color: #e11d48;
+      background: rgba(244, 63, 94, 0.12);
+    }
+
+    .badge-medium {
+      background: rgba(245, 158, 11, 0.16);
+      color: #fbbf24;
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      box-shadow: 0 0 12px rgba(245, 158, 11, 0.18);
+    }
+    html:not(.dark) .badge-medium {
+      color: #d97706;
+      background: rgba(245, 158, 11, 0.12);
+    }
+
+    .badge-low {
+      background: rgba(16, 185, 129, 0.16);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      box-shadow: 0 0 12px rgba(16, 185, 129, 0.18);
+    }
+    html:not(.dark) .badge-low {
+      color: #059669;
+      background: rgba(16, 185, 129, 0.12);
+    }
+
+    /* Confetti canvas overlay */
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 50;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(139, 92, 246, 0.35);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(139, 92, 246, 0.6);
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-violet-500/30 selection:text-violet-200">
+
+  <!-- Animated Aurora Mesh Background -->
+  <div class="aurora-bg" aria-hidden="true">
+    <div class="aurora-orb orb-1"></div>
+    <div class="aurora-orb orb-2"></div>
+    <div class="aurora-orb orb-3"></div>
+    <div class="aurora-orb orb-4"></div>
+  </div>
+  <div class="noise-overlay" aria-hidden="true"></div>
+
+  <!-- Confetti Canvas -->
+  <canvas id="confetti-canvas"></canvas>
+
+  <!-- Main App Container -->
+  <main class="relative z-10 max-w-3xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
+
+    <!-- Header Card with Progress Ring & Theme Toggle -->
+    <header id="header-card" class="glass-panel rounded-3xl p-5 sm:p-7 mb-6 flex flex-col sm:flex-row items-center justify-between gap-5">
+      <div class="flex items-center gap-4 w-full sm:w-auto">
+        <!-- Brand Logo Icon -->
+        <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-500 via-violet-500 to-cyan-400 flex items-center justify-center shadow-lg shadow-violet-500/30 shrink-0">
+          <svg class="w-7 h-7 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight bg-gradient-to-r from-indigo-400 via-violet-400 to-cyan-400 bg-clip-text text-transparent">
+              FlowTask
+            </h1>
+            <span id="celebration-badge" class="hidden text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-400/30 animate-bounce">
+              100% Done! ✨
+            </span>
+          </div>
+          <p class="text-xs sm:text-sm" style="color: var(--text-muted);" id="date-subtitle">
+            Organize your flow effortlessly
+          </p>
+        </div>
+      </div>
+
+      <!-- Right Controls: Progress Ring + Live Counters + Theme Toggle -->
+      <div class="flex items-center justify-between sm:justify-end gap-5 w-full sm:w-auto">
+        <!-- Stats Pills -->
+        <div class="flex items-center gap-3 text-center">
+          <div class="px-3 py-1.5 rounded-2xl" style="background: var(--pill-bg);">
+            <div id="stat-total" class="text-base sm:text-lg font-bold leading-tight">0</div>
+            <div class="text-[10px] uppercase tracking-wider font-medium" style="color: var(--text-muted);">Total</div>
+          </div>
+          <div class="px-3 py-1.5 rounded-2xl" style="background: var(--pill-bg);">
+            <div id="stat-pending" class="text-base sm:text-lg font-bold text-amber-400 leading-tight">0</div>
+            <div class="text-[10px] uppercase tracking-wider font-medium" style="color: var(--text-muted);">Pending</div>
+          </div>
+          <div class="px-3 py-1.5 rounded-2xl" style="background: var(--pill-bg);">
+            <div id="stat-done" class="text-base sm:text-lg font-bold text-emerald-400 leading-tight">0</div>
+            <div class="text-[10px] uppercase tracking-wider font-medium" style="color: var(--text-muted);">Done</div>
+          </div>
+        </div>
+
+        <!-- Animated Circular SVG Progress Ring -->
+        <div class="relative w-16 h-16 flex items-center justify-center shrink-0" title="Completion Progress">
+          <svg class="w-16 h-16" viewBox="0 0 64 64">
+            <defs>
+              <linearGradient id="progressGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#8b5cf6" />
+                <stop offset="50%" stop-color="#06b6d4" />
+                <stop offset="100%" stop-color="#34d399" />
+              </linearGradient>
+            </defs>
+            <circle cx="32" cy="32" r="26" fill="none" stroke="var(--ring-track)" stroke-width="6" />
+            <circle id="progress-ring" class="progress-ring-circle" cx="32" cy="32" r="26" fill="none" stroke="url(#progressGrad)" stroke-width="6" stroke-linecap="round" stroke-dasharray="163.36" stroke-dashoffset="163.36" />
+          </svg>
+          <span id="progress-text" class="absolute text-xs font-extrabold tracking-tight">0%</span>
+        </div>
+
+        <!-- Light/Dark Mode Toggle -->
+        <button id="theme-toggle" type="button" aria-label="Toggle Light/Dark Mode" class="w-10 h-10 rounded-2xl flex items-center justify-center transition-all hover:scale-105 active:scale-95 shrink-0" style="background: var(--pill-bg); border: 1px solid var(--glass-border);">
+          <!-- Sun Icon (shown in dark mode) -->
+          <svg id="icon-sun" class="w-5 h-5 text-amber-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+          </svg>
+          <!-- Moon Icon (shown in light mode) -->
+          <svg id="icon-moon" class="w-5 h-5 text-indigo-600 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Add Task Form Card -->
+    <section class="glass-panel rounded-3xl p-4 sm:p-5 mb-6">
+      <form id="task-form" class="space-y-3.5">
+        <div class="flex flex-col sm:flex-row gap-3">
+          <input
+            id="task-title-input"
+            type="text"
+            required
+            placeholder="What needs to get done? Add a task..."
+            class="glass-input flex-1 rounded-2xl px-4 py-3 text-sm sm:text-base font-medium"
+          />
+          <button
+            type="submit"
+            class="rounded-2xl px-6 py-3 text-sm sm:text-base font-semibold text-white bg-gradient-to-r from-indigo-500 via-violet-500 to-cyan-500 hover:from-indigo-400 hover:via-violet-400 hover:to-cyan-400 shadow-lg shadow-violet-500/30 hover:shadow-violet-500/50 transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 active:scale-95 flex items-center justify-center gap-2 shrink-0"
+          >
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+            </svg>
+            Add Task
+          </button>
+        </div>
+
+        <!-- Metadata Row: Priority, Category, Due Date -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <!-- Priority -->
+          <div class="relative">
+            <select id="task-priority-input" class="glass-input w-full rounded-xl px-3.5 py-2 text-xs sm:text-sm font-medium appearance-none cursor-pointer">
+              <option value="low">Priority: Low</option>
+              <option value="medium" selected>Priority: Medium</option>
+              <option value="high">Priority: High</option>
+            </select>
+            <svg class="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none opacity-60" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+            </svg>
+          </div>
+
+          <!-- Category -->
+          <div class="relative">
+            <select id="task-category-input" class="glass-input w-full rounded-xl px-3.5 py-2 text-xs sm:text-sm font-medium appearance-none cursor-pointer">
+              <option value="Work">Category: Work</option>
+              <option value="Personal">Category: Personal</option>
+              <option value="Study">Category: Study</option>
+              <option value="Fitness">Category: Fitness</option>
+            </select>
+            <svg class="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none opacity-60" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+            </svg>
+          </div>
+
+          <!-- Due Date -->
+          <input
+            id="task-date-input"
+            type="date"
+            aria-label="Due date"
+            class="glass-input w-full rounded-xl px-3.5 py-2 text-xs sm:text-sm font-medium cursor-pointer"
+          />
+        </div>
+      </form>
+    </section>
+
+    <!-- Toolbar: Filter Tabs (Sliding Pill) + Search + Clear Completed -->
+    <section class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 mb-5">
+      <!-- Sliding Filter Tabs -->
+      <div id="filter-container" class="filter-pill-container rounded-full p-1 inline-flex items-center self-start border" style="border-color: var(--glass-border);">
+        <div id="filter-indicator" class="filter-pill-indicator"></div>
+        <button type="button" data-filter="all" class="filter-btn relative z-10 px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition-colors">All</button>
+        <button type="button" data-filter="active" class="filter-btn relative z-10 px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition-colors">Active</button>
+        <button type="button" data-filter="completed" class="filter-btn relative z-10 px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition-colors">Completed</button>
+      </div>
+
+      <!-- Search + Clear Completed -->
+      <div class="flex items-center gap-2.5 flex-1 md:justify-end">
+        <div class="relative flex-1 md:max-w-[230px]">
+          <svg class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 opacity-50 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 105.64 5.64a7.5 7.5 0 0010.61 10.61z" />
+          </svg>
+          <input
+            id="search-input"
+            type="text"
+            placeholder="Search tasks..."
+            class="glass-input w-full rounded-full pl-9 pr-4 py-2 text-xs sm:text-sm"
+          />
+        </div>
+        <button
+          id="clear-completed-btn"
+          type="button"
+          class="rounded-full px-3.5 py-2 text-xs font-semibold transition-all hover:bg-rose-500/20 hover:text-rose-400 hover:border-rose-500/30 active:scale-95 shrink-0"
+          style="background: var(--pill-bg); border: 1px solid var(--glass-border); color: var(--text-secondary);"
+        >
+          Clear Completed
+        </button>
+      </div>
+    </section>
+
+    <!-- Task List Container -->
+    <section id="task-list" class="space-y-3 min-h-[120px]" aria-live="polite">
+      <!-- Task cards rendered dynamically via JS -->
+    </section>
+
+    <!-- Empty State -->
+    <div id="empty-state" class="hidden glass-panel rounded-3xl p-10 text-center mt-4">
+      <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-violet-500/20 to-cyan-500/20 border border-violet-400/30 flex items-center justify-center">
+        <svg class="w-8 h-8 text-violet-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+        </svg>
+      </div>
+      <h3 class="text-lg font-bold mb-1">All clear!</h3>
+      <p class="text-sm" style="color: var(--text-muted);" id="empty-state-msg">
+        Add a new task above to get your flow started.
+      </p>
+    </div>
+
+    <!-- Footer Hint -->
+    <footer class="mt-8 text-center text-xs" style="color: var(--text-muted);">
+      Tip: Double-click any task title to edit inline • Drag cards to reorder
+    </footer>
+  </main>
+
+  <script>
+    /**
+     * FlowTask Application
+     * Handles state, LocalStorage persistence, drag-and-drop, inline editing,
+     * sliding pill indicator, SVG progress ring, and canvas confetti bursts.
+     */
+    (function () {
+      'use strict';
+
+      /* ----------------------------------------------------------------------
+         1. STATE & CONSTANTS
+         ---------------------------------------------------------------------- */
+      const STORAGE_KEY = 'flowtask_tasks_v1';
+      const THEME_KEY = 'flowtask_theme_v1';
+      const RING_CIRCUMFERENCE = 2 * Math.PI * 26; // ~163.36
+
+      const CATEGORY_COLORS = {
+        Work: 'bg-indigo-500/15 text-indigo-400 border-indigo-400/30',
+        Personal: 'bg-fuchsia-500/15 text-fuchsia-400 border-fuchsia-400/30',
+        Study: 'bg-cyan-500/15 text-cyan-400 border-cyan-400/30',
+        Fitness: 'bg-emerald-500/15 text-emerald-400 border-emerald-400/30',
+      };
+
+      const DEFAULT_TASKS = [
+        {
+          id: 'sample-1',
+          title: 'Design the animated aurora hero section ✨',
+          priority: 'high',
+          category: 'Work',
+          dueDate: getRelativeDate(0),
+          completed: false,
+        },
+        {
+          id: 'sample-2',
+          title: 'Evening 5K run around the lake',
+          priority: 'medium',
+          category: 'Fitness',
+          dueDate: getRelativeDate(1),
+          completed: false,
+        },
+        {
+          id: 'sample-3',
+          title: 'Review JavaScript cubic-bezier animations',
+          priority: 'low',
+          category: 'Study',
+          dueDate: getRelativeDate(2),
+          completed: true,
+        },
+        {
+          id: 'sample-4',
+          title: 'Pick up fresh coffee beans & groceries',
+          priority: 'medium',
+          category: 'Personal',
+          dueDate: getRelativeDate(0),
+          completed: false,
+        },
+      ];
+
+      let tasks = loadTasks();
+      let currentFilter = 'all';
+      let searchQuery = '';
+      let draggedId = null;
+      let previouslyAllDone = false;
+
+      /* ----------------------------------------------------------------------
+         2. DOM REFERENCES
+         ---------------------------------------------------------------------- */
+      const headerCard = document.getElementById('header-card');
+      const celebrationBadge = document.getElementById('celebration-badge');
+      const dateSubtitle = document.getElementById('date-subtitle');
+      const themeToggleBtn = document.getElementById('theme-toggle');
+      const iconSun = document.getElementById('icon-sun');
+      const iconMoon = document.getElementById('icon-moon');
+
+      const statTotal = document.getElementById('stat-total');
+      const statPending = document.getElementById('stat-pending');
+      const statDone = document.getElementById('stat-done');
+      const progressRing = document.getElementById('progress-ring');
+      const progressText = document.getElementById('progress-text');
+
+      const taskForm = document.getElementById('task-form');
+      const taskTitleInput = document.getElementById('task-title-input');
+      const taskPriorityInput = document.getElementById('task-priority-input');
+      const taskCategoryInput = document.getElementById('task-category-input');
+      const taskDateInput = document.getElementById('task-date-input');
+
+      const filterBtns = Array.from(document.querySelectorAll('.filter-btn'));
+      const filterIndicator = document.getElementById('filter-indicator');
+      const searchInput = document.getElementById('search-input');
+      const clearCompletedBtn = document.getElementById('clear-completed-btn');
+
+      const taskListEl = document.getElementById('task-list');
+      const emptyStateEl = document.getElementById('empty-state');
+      const emptyStateMsg = document.getElementById('empty-state-msg');
+
+      /* ----------------------------------------------------------------------
+         3. UTILITY FUNCTIONS
+         ---------------------------------------------------------------------- */
+      function getRelativeDate(offsetDays) {
+        const d = new Date();
+        d.setDate(d.getDate() + offsetDays);
+        return d.toISOString().split('T')[0];
+      }
+
+      function formatDateDisplay(isoDate) {
+        if (!isoDate) return '';
+        const today = getRelativeDate(0);
+        const tomorrow = getRelativeDate(1);
+        if (isoDate === today) return 'Today';
+        if (isoDate === tomorrow) return 'Tomorrow';
+        const parts = isoDate.split('-');
+        const dateObj = new Date(parts[0], parts[1] - 1, parts[2]);
+        return dateObj.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+      }
+
+      function loadTasks() {
+        try {
+          const saved = localStorage.getItem(STORAGE_KEY);
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            if (Array.isArray(parsed)) return parsed;
+          }
+        } catch (err) {
+          console.warn('Could not load tasks from storage:', err);
+        }
+        return DEFAULT_TASKS.slice();
+      }
+
+      function saveTasks() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+        } catch (err) {
+          console.warn('Could not save tasks to storage:', err);
+        }
+      }
+
+      function generateId() {
+        return 'task-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+      }
+
+      /* ----------------------------------------------------------------------
+         4. THEME MANAGEMENT
+         ---------------------------------------------------------------------- */
+      function initTheme() {
+        let theme = 'dark';
+        try {
+          theme = localStorage.getItem(THEME_KEY) || 'dark';
+        } catch (_) {}
+        applyTheme(theme);
+      }
+
+      function applyTheme(theme) {
+        if (theme === 'dark') {
+          document.documentElement.classList.add('dark');
+          iconSun.classList.remove('hidden');
+          iconMoon.classList.add('hidden');
+        } else {
+          document.documentElement.classList.remove('dark');
+          iconSun.classList.add('hidden');
+          iconMoon.classList.remove('hidden');
+        }
+        try {
+          localStorage.setItem(THEME_KEY, theme);
+        } catch (_) {}
+      }
+
+      themeToggleBtn.addEventListener('click', () => {
+        const isDark = document.documentElement.classList.contains('dark');
+        applyTheme(isDark ? 'light' : 'dark');
+      });
+
+      /* ----------------------------------------------------------------------
+         5. CONFETTI PARTICLE ENGINE (HTML5 Canvas)
+         ---------------------------------------------------------------------- */
+      const confettiCanvas = document.getElementById('confetti-canvas');
+      const ctx = confettiCanvas.getContext('2d');
+      let confettiParticles = [];
+      let confettiAnimId = null;
+
+      function resizeConfettiCanvas() {
+        confettiCanvas.width = window.innerWidth;
+        confettiCanvas.height = window.innerHeight;
+      }
+      window.addEventListener('resize', resizeConfettiCanvas);
+      resizeConfettiCanvas();
+
+      function launchConfetti(originX, originY, count = 48) {
+        const colors = ['#8b5cf6', '#06b6d4', '#34d399', '#e879f9', '#fbbf24', '#fb7185'];
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 3 + Math.random() * 8;
+          confettiParticles.push({
+            x: originX,
+            y: originY,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - (2 + Math.random() * 4),
+            size: 5 + Math.random() * 6,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            rotation: Math.random() * 360,
+            vRot: (Math.random() - 0.5) * 14,
+            opacity: 1,
+            gravity: 0.22 + Math.random() * 0.1,
+            shape: Math.random() > 0.5 ? 'rect' : 'circle',
+          });
+        }
+        if (!confettiAnimId) {
+          animateConfetti();
+        }
+      }
+
+      function animateConfetti() {
+        ctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+        confettiParticles.forEach((p) => {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += p.gravity;
+          p.vx *= 0.99;
+          p.rotation += p.vRot;
+          p.opacity -= 0.014;
+
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate((p.rotation * Math.PI) / 180);
+          ctx.globalAlpha = Math.max(0, p.opacity);
+          ctx.fillStyle = p.color;
+
+          if (p.shape === 'rect') {
+            ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+          } else {
+            ctx.beginPath();
+            ctx.arc(0, 0, p.size / 2.2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        });
+
+        confettiParticles = confettiParticles.filter((p) => p.opacity > 0.02);
+        if (confettiParticles.length > 0) {
+          confettiAnimId = requestAnimationFrame(animateConfetti);
+        } else {
+          ctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+          confettiAnimId = null;
+        }
+      }
+
+      /* ----------------------------------------------------------------------
+         6. PROGRESS RING & STATS
+         ---------------------------------------------------------------------- */
+      function updateStats() {
+        const total = tasks.length;
+        const done = tasks.filter((t) => t.completed).length;
+        const pending = total - done;
+        const percent = total === 0 ? 0 : Math.round((done / total) * 100);
+
+        statTotal.textContent = total;
+        statPending.textContent = pending;
+        statDone.textContent = done;
+        progressText.textContent = percent + '%';
+
+        const offset = RING_CIRCUMFERENCE - (percent / 100) * RING_CIRCUMFERENCE;
+        progressRing.style.strokeDashoffset = offset;
+
+        // Celebratory 100% glow pulse
+        const allDoneNow = total > 0 && done === total;
+        if (allDoneNow) {
+          headerCard.classList.add('celebrate-glow');
+          celebrationBadge.classList.remove('hidden');
+          if (!previouslyAllDone) {
+            launchConfetti(window.innerWidth * 0.25, window.innerHeight * 0.35, 65);
+            launchConfetti(window.innerWidth * 0.75, window.innerHeight * 0.35, 65);
+          }
+        } else {
+          headerCard.classList.remove('celebrate-glow');
+          celebrationBadge.classList.add('hidden');
+        }
+        previouslyAllDone = allDoneNow;
+      }
+
+      /* ----------------------------------------------------------------------
+         7. SLIDING FILTER PILL INDICATOR
+         ---------------------------------------------------------------------- */
+      function updateFilterIndicator() {
+        const activeBtn = filterBtns.find((b) => b.dataset.filter === currentFilter);
+        if (!activeBtn) return;
+
+        const left = activeBtn.offsetLeft - 4;
+        const width = activeBtn.offsetWidth;
+        filterIndicator.style.width = width + 'px';
+        filterIndicator.style.transform = `translateX(${left}px)`;
+
+        filterBtns.forEach((btn) => {
+          if (btn === activeBtn) {
+            btn.style.color = 'var(--text-primary)';
+          } else {
+            btn.style.color = 'var(--text-muted)';
+          }
+        });
+      }
+
+      filterBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          currentFilter = btn.dataset.filter;
+          updateFilterIndicator();
+          renderTasks();
+        });
+      });
+      window.addEventListener('resize', updateFilterIndicator);
+
+      /* ----------------------------------------------------------------------
+         8. RENDERING TASKS
+         ---------------------------------------------------------------------- */
+      function getFilteredTasks() {
+        return tasks.filter((task) => {
+          const matchesFilter =
+            currentFilter === 'all' ||
+            (currentFilter === 'active' && !task.completed) ||
+            (currentFilter === 'completed' && task.completed);
+
+          const query = searchQuery.trim().toLowerCase();
+          const matchesSearch =
+            !query ||
+            task.title.toLowerCase().includes(query) ||
+            task.category.toLowerCase().includes(query) ||
+            task.priority.toLowerCase().includes(query);
+
+          return matchesFilter && matchesSearch;
+        });
+      }
+
+      function createTaskElement(task, isNew = false) {
+        const card = document.createElement('div');
+        card.className = `task-card rounded-2xl p-3.5 sm:p-4 flex items-start sm:items-center gap-3.5 cursor-grab active:cursor-grabbing ${
+          task.completed ? 'task-completed' : ''
+        } ${isNew ? 'task-entering' : ''}`;
+        card.setAttribute('draggable', 'true');
+        card.dataset.id = task.id;
+
+        // Custom SVG Checkmark Button
+        const checkBtn = document.createElement('button');
+        checkBtn.type = 'button';
+        checkBtn.setAttribute('aria-label', task.completed ? 'Mark as incomplete' : 'Mark as complete');
+        checkBtn.className = `check-btn mt-0.5 sm:mt-0 ${task.completed ? 'completed' : ''}`;
+        checkBtn.innerHTML = `
+          <svg class="check-svg w-3.5 h-3.5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 13l4 4L19 7" />
+          </svg>
+        `;
+        checkBtn.addEventListener('click', (e) => {
+          const rect = checkBtn.getBoundingClientRect();
+          toggleTaskComplete(task.id, rect.left + rect.width / 2, rect.top + rect.height / 2);
+        });
+
+        // Content Area
+        const content = document.createElement('div');
+        content.className = 'flex-1 min-w-0';
+
+        const titleRow = document.createElement('div');
+        titleRow.className = 'flex items-center gap-2 flex-wrap';
+
+        const titleSpan = document.createElement('span');
+        titleSpan.className = 'task-title-text text-sm sm:text-base font-medium break-words';
+        titleSpan.textContent = task.title;
+        titleSpan.title = 'Double-click to edit';
+
+        // Double-click inline edit
+        titleSpan.addEventListener('dblclick', () => startInlineEdit(card, titleSpan, task));
+
+        titleRow.appendChild(titleSpan);
+
+        // Badges & Metadata
+        const metaRow = document.createElement('div');
+        metaRow.className = 'flex items-center flex-wrap gap-2 mt-1.5';
+
+        const priorityBadge = document.createElement('span');
+        priorityBadge.className = `text-[10px] sm:text-[11px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded-full badge-${task.priority}`;
+        priorityBadge.textContent = task.priority;
+
+        const categoryBadge = document.createElement('span');
+        const catStyle = CATEGORY_COLORS[task.category] || 'bg-slate-500/15 text-slate-300 border-slate-400/30';
+        categoryBadge.className = `text-[10px] sm:text-[11px] font-medium px-2 py-0.5 rounded-full border ${catStyle}`;
+        categoryBadge.textContent = task.category;
+
+        metaRow.appendChild(priorityBadge);
+        metaRow.appendChild(categoryBadge);
+
+        if (task.dueDate) {
+          const dateBadge = document.createElement('span');
+          dateBadge.className = 'inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-medium px-2 py-0.5 rounded-full';
+          dateBadge.style.color = 'var(--text-muted)';
+          dateBadge.style.background = 'var(--pill-bg)';
+          dateBadge.innerHTML = `
+            <svg class="w-3 h-3 opacity-75" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
+            ${formatDateDisplay(task.dueDate)}
+          `;
+          metaRow.appendChild(dateBadge);
+        }
+
+        content.appendChild(titleRow);
+        content.appendChild(metaRow);
+
+        // Action Buttons (Edit & Delete)
+        const actions = document.createElement('div');
+        actions.className = 'flex items-center gap-1 shrink-0';
+
+        const editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.setAttribute('aria-label', 'Edit task');
+        editBtn.className = 'p-2 rounded-xl opacity-65 hover:opacity-100 hover:bg-violet-500/20 hover:text-violet-400 transition-all active:scale-90';
+        editBtn.innerHTML = `
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+          </svg>
+        `;
+        editBtn.addEventListener('click', () => startInlineEdit(card, titleSpan, task));
+
+        const deleteBtn = document.createElement('button');
+        deleteBtn.type = 'button';
+        deleteBtn.setAttribute('aria-label', 'Delete task');
+        deleteBtn.className = 'p-2 rounded-xl opacity-65 hover:opacity-100 hover:bg-rose-500/20 hover:text-rose-400 transition-all active:scale-90';
+        deleteBtn.innerHTML = `
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+          </svg>
+        `;
+        deleteBtn.addEventListener('click', () => deleteTask(task.id, card));
+
+        actions.appendChild(editBtn);
+        actions.appendChild(deleteBtn);
+
+        card.appendChild(checkBtn);
+        card.appendChild(content);
+        card.appendChild(actions);
+
+        // Drag & Drop Listeners
+        card.addEventListener('dragstart', (e) => {
+          draggedId = task.id;
+          card.classList.add('dragging');
+          e.dataTransfer.effectAllowed = 'move';
+        });
+
+        card.addEventListener('dragend', () => {
+          draggedId = null;
+          card.classList.remove('dragging');
+          document.querySelectorAll('.drag-over').forEach((el) => el.classList.remove('drag-over'));
+        });
+
+        card.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          if (draggedId && draggedId !== task.id) {
+            card.classList.add('drag-over');
+          }
+        });
+
+        card.addEventListener('dragleave', () => {
+          card.classList.remove('drag-over');
+        });
+
+        card.addEventListener('drop', (e) => {
+          e.preventDefault();
+          card.classList.remove('drag-over');
+          if (!draggedId || draggedId === task.id) return;
+
+          const fromIndex = tasks.findIndex((t) => t.id === draggedId);
+          const toIndex = tasks.findIndex((t) => t.id === task.id);
+          if (fromIndex === -1 || toIndex === -1) return;
+
+          const [moved] = tasks.splice(fromIndex, 1);
+          tasks.splice(toIndex, 0, moved);
+          saveTasks();
+          renderTasks();
+        });
+
+        return card;
+      }
+
+      function renderTasks(newTaskId = null) {
+        const filtered = getFilteredTasks();
+        taskListEl.innerHTML = '';
+
+        if (filtered.length === 0) {
+          emptyStateEl.classList.remove('hidden');
+          if (searchQuery.trim()) {
+            emptyStateMsg.textContent = `No tasks match "${searchQuery}". Try another keyword.`;
+          } else if (currentFilter === 'completed') {
+            emptyStateMsg.textContent = 'No completed tasks yet. Check off a task to celebrate!';
+          } else if (currentFilter === 'active') {
+            emptyStateMsg.textContent = 'No pending tasks. You are completely caught up!';
+          } else {
+            emptyStateMsg.textContent = 'Add a new task above to get your flow started.';
+          }
+        } else {
+          emptyStateEl.classList.add('hidden');
+          filtered.forEach((task) => {
+            const card = createTaskElement(task, task.id === newTaskId);
+            taskListEl.appendChild(card);
+          });
+        }
+
+        updateStats();
+      }
+
+      /* ----------------------------------------------------------------------
+         9. TASK CRUD ACTIONS
+         ---------------------------------------------------------------------- */
+      taskForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const title = taskTitleInput.value.trim();
+        if (!title) return;
+
+        const newTask = {
+          id: generateId(),
+          title,
+          priority: taskPriorityInput.value,
+          category: taskCategoryInput.value,
+          dueDate: taskDateInput.value,
+          completed: false,
+        };
+
+        tasks.unshift(newTask);
+        saveTasks();
+
+        taskTitleInput.value = '';
+        taskDateInput.value = '';
+
+        // If user is on "completed" tab, switch to "all" so they see the new task
+        if (currentFilter === 'completed') {
+          currentFilter = 'all';
+          updateFilterIndicator();
+        }
+        renderTasks(newTask.id);
+      });
+
+      function toggleTaskComplete(id, x, y) {
+        const task = tasks.find((t) => t.id === id);
+        if (!task) return;
+
+        task.completed = !task.completed;
+        saveTasks();
+
+        if (task.completed) {
+          launchConfetti(x, y, 42);
+        }
+
+        // Update DOM in place for smooth SVG checkmark + strikethrough sweep
+        const card = taskListEl.querySelector(`[data-id="${id}"]`);
+        if (card && currentFilter === 'all') {
+          card.classList.toggle('task-completed', task.completed);
+          const btn = card.querySelector('.check-btn');
+          if (btn) btn.classList.toggle('completed', task.completed);
+          updateStats();
+        } else {
+          // Small delay so checkmark & strikethrough play before filtering out
+          if (card) {
+            card.classList.toggle('task-completed', task.completed);
+            const btn = card.querySelector('.check-btn');
+            if (btn) btn.classList.toggle('completed', task.completed);
+          }
+          updateStats();
+          setTimeout(() => renderTasks(), 360);
+        }
+      }
+
+      function deleteTask(id, cardEl) {
+        if (cardEl) {
+          cardEl.style.maxHeight = cardEl.offsetHeight + 'px';
+          // Force reflow
+          void cardEl.offsetHeight;
+          cardEl.classList.add('task-exiting');
+          setTimeout(() => {
+            tasks = tasks.filter((t) => t.id !== id);
+            saveTasks();
+            renderTasks();
+          }, 340);
+        } else {
+          tasks = tasks.filter((t) => t.id !== id);
+          saveTasks();
+          renderTasks();
+        }
+      }
+
+      function startInlineEdit(card, titleSpan, task) {
+        if (card.querySelector('.inline-edit-input')) return;
+
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.value = task.title;
+        input.className = 'inline-edit-input glass-input rounded-lg px-2.5 py-1 text-sm sm:text-base font-medium w-full';
+
+        titleSpan.replaceWith(input);
+        input.focus();
+        input.select();
+
+        let committed = false;
+        const commit = () => {
+          if (committed) return;
+          committed = true;
+          const updated = input.value.trim();
+          if (updated && updated !== task.title) {
+            task.title = updated;
+            saveTasks();
+          }
+          renderTasks();
+        };
+
+        input.addEventListener('blur', commit);
+        input.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            commit();
+          } else if (e.key === 'Escape') {
+            committed = true;
+            renderTasks();
+          }
+        });
+      }
+
+      searchInput.addEventListener('input', (e) => {
+        searchQuery = e.target.value;
+        renderTasks();
+      });
+
+      clearCompletedBtn.addEventListener('click', () => {
+        const completedCards = Array.from(taskListEl.querySelectorAll('.task-completed'));
+        if (completedCards.length === 0) {
+          tasks = tasks.filter((t) => !t.completed);
+          saveTasks();
+          renderTasks();
+          return;
+        }
+        completedCards.forEach((c) => {
+          c.style.maxHeight = c.offsetHeight + 'px';
+          void c.offsetHeight;
+          c.classList.add('task-exiting');
+        });
+        setTimeout(() => {
+          tasks = tasks.filter((t) => !t.completed);
+          saveTasks();
+          renderTasks();
+        }, 340);
+      });
+
+      /* ----------------------------------------------------------------------
+         10. INITIALIZATION
+         ---------------------------------------------------------------------- */
+      function init() {
+        const todayStr = new Date().toLocaleDateString(undefined, {
+          weekday: 'long',
+          month: 'long',
+          day: 'numeric',
+        });
+        dateSubtitle.textContent = todayStr;
+
+        initTheme();
+        previouslyAllDone = tasks.length > 0 && tasks.every((t) => t.completed);
+        renderTasks();
+
+        // Position sliding filter indicator after fonts/layout settle
+        requestAnimationFrame(() => {
+          updateFilterIndicator();
+        });
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
